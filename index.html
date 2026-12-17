@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat Kaca</title>
+<script>
+/* ===== GANTI DENGAN CONFIG FIREBASE ANDA ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyBJ1YHWCKcbwF4xxhX8FgbsD-KaDwYGjPo",
+  authDomain: "kirim-pesan-ac429.firebaseapp.com",
+  databaseURL: "https://kirim-pesan-ac429-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "kirim-pesan-ac429",
+  appId: "1:252306209106:web:0e6ec220c2faaad1cae28b"
+};
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#fff;--fg:#111;--mut:#73767c;--wall:#efe7de;--in:#fff;--out:#d9fdd3;--glass:#fff9;--rim:#fffe;--g:#1daa61}
+:root.dark{color-scheme:dark;--bg:#000;--fg:#eee;--mut:#999ea5;--wall:#0b141a;--in:#202c33;--out:#005c4b;--glass:#282c3299;--rim:#fff3}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,system-ui,sans-serif}
+#app{position:relative;height:100%;max-width:520px;margin:auto;overflow:hidden}
+button,input,select,label.b{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button,label.b{transition:transform .35s cubic-bezier(.3,1.8,.5,1)}button:active,label.b:active{transform:scale(.92)}
+.glass{background:var(--glass);backdrop-filter:blur(16px) saturate(190%);-webkit-backdrop-filter:blur(16px) saturate(190%);box-shadow:inset 0 1px 1px var(--rim),inset 0 -1px 1px var(--rim),0 6px 24px #0002}
+.screen{position:absolute;inset:0;background:var(--bg);transition:transform .42s cubic-bezier(.32,.72,0,1)}
+#chat{transform:translateX(105%);background:var(--wall);display:flex;flex-direction:column}
+.open #chat{transform:none}.open #home{transform:translateX(-28%)}
+#pages{height:100%;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 14px) 14px 100px}
+h1{font-size:32px;margin-bottom:10px}
+.card{display:block;width:100%;border-radius:20px;padding:12px 16px;margin-bottom:8px;text-align:left}
+.row{display:flex;gap:12px;align-items:center;width:100%;padding:9px 0;text-align:left}
+.av{width:50px;height:50px;border-radius:50%;object-fit:cover;background:linear-gradient(145deg,#7ee0a8,#128c7e);flex:none;display:grid;place-items:center}
+.row div{min-width:0}.row span,small{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+[hidden]{display:none!important}
+nav{position:absolute;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;border-radius:40px;padding:5px}
+nav button{flex:1;padding:11px;z-index:1;font-weight:600}
+#lens{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:40px;background:#8882;box-shadow:inset 0 0 10px var(--rim);transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
+header,form{display:flex;gap:8px;align-items:center;margin:8px;flex:none}
+header{margin-top:calc(env(safe-area-inset-top) + 8px);border-radius:30px;padding:6px 12px}
+header .av{width:38px;height:38px}header div{flex:1;min-width:0}
+#msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:3px;padding:4px 10px}
+.m{align-self:flex-start;max-width:80%;background:var(--in);border-radius:18px;padding:7px 11px;overflow-wrap:anywhere;white-space:pre-wrap;animation:pop .4s cubic-bezier(.3,1.5,.5,1)}
+.m.me{align-self:flex-end;background:var(--out)}.m img{display:block;max-width:100%;border-radius:12px}
+.m small{text-align:right;font-size:11px}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.85)}}
+form{margin-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+#text{flex:1;min-width:0;border-radius:24px;padding:11px 16px}
+.round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:20px}
+.over{position:fixed;inset:0;z-index:5;background:#000e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:20px;text-align:center}
+.over img{max-width:100%;max-height:70%}
+</style>
+</head>
+<body>
+<div id="app">
+<section class="screen" id="home">
+ <div id="pages">
+  <h1 id="title">Chat</h1>
+  <div id="p0"><input id="find" class="card glass" inputmode="numeric" maxlength="8" placeholder="🔍 Cari nomor teman (8 angka)"><div id="result"></div><div id="list"></div></div>
+  <div id="p1" hidden>
+   <input id="stext" class="card glass" maxlength="200" placeholder="Tulis status, lalu tekan Enter">
+   <label class="b card glass">📷 Status foto<input id="sphoto" type="file" accept="image/*" hidden></label>
+   <div id="stories"></div></div>
+  <div id="p2" hidden>
+   <div class="row"><label class="b"><img id="myphoto" class="av" alt="Ganti foto"><input id="pphoto" type="file" accept="image/*" hidden></label><small>Ketuk foto untuk menggantinya</small></div>
+   <input id="myname" class="card glass" maxlength="30" placeholder="Nama Anda">
+   <button id="myno" class="card glass"></button>
+   <label class="card glass">Tema <select id="theme"><option value="">Otomatis</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label>
+   <label class="card glass">Warna latar chat <input id="wall" type="color" value="#efe7de"></label>
+   <button id="wreset" class="card glass">Latar bawaan</button>
+   <p class="card">🔒 Pesan dan foto chat dienkripsi end-to-end. Status dan profil tidak. Menghapus data browser akan menghilangkan akun ini.</p></div>
+ </div>
+ <nav class="glass"><i id="lens"></i><button>💬 Chat</button><button>⭕ Status</button><button>👤 Profil</button></nav>
+</section>
+<section class="screen" id="chat">
+ <header class="glass"><button id="back" class="round">‹</button><img id="cav" class="av" alt=""><div><b id="cname"></b><small id="ccode"></small></div><button id="callbtn" class="round">📞</button></header>
+ <div id="msgs"></div>
+ <form id="form"><label class="b round glass">📷<input id="photo" type="file" accept="image/*" hidden></label><input id="text" class="glass" maxlength="2000" placeholder="Pesan" autocomplete="off"><button class="round glass">➤</button></form>
+</section>
+</div>
+<div id="view" class="over" hidden></div>
+<div id="call" class="over" hidden><h1 id="who"></h1><p id="cstate"></p><button id="accept" class="card" style="background:#1daa61">Terima</button><button id="hang" class="card" style="background:#e5484d">Tutup</button><audio id="audio" autoplay></audio></div>
+<script>
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const DAY=864e5,blank='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>';
+const pic=s=>typeof s==='string'&&s.startsWith('data:image/')?s:blank;
+let db,me,myNo,keys,myPub,peer,msgRef,chats={},users={},aes={};
+
+/* tema */
+function look(){const t=localStorage.theme;document.documentElement.classList.toggle('dark',t==='dark'||!t&&matchMedia('(prefers-color-scheme:dark)').matches);$('chat').style.background=localStorage.wall||'var(--wall)';$('theme').value=t||''}
+$('theme').onchange=e=>{localStorage.theme=e.target.value;look()};
+$('wall').oninput=e=>{localStorage.wall=e.target.value;look()};
+$('wreset').onclick=()=>{localStorage.removeItem('wall');look()};
+look();
+
+/* enkripsi: ECDH P-256 + AES-GCM, kunci privat tidak keluar dari perangkat */
+const b64=b=>{let s='';new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s)};
+const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const store=(mode,fn)=>new Promise((ok,no)=>{const o=indexedDB.open('chatkaca',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');o.onerror=no;o.onsuccess=()=>{const r=fn(o.result.transaction('k',mode).objectStore('k'));r.onsuccess=()=>ok(r.result);r.onerror=no}});
+async function key(u){
+ if(!aes[u]){const pub=await crypto.subtle.importKey('jwk',(await user(u)).pub,{name:'ECDH',namedCurve:'P-256'},true,[]);
+  aes[u]=await crypto.subtle.deriveKey({name:'ECDH',public:pub},keys.privateKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+ return aes[u];
+}
+async function open_(u,m){try{return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(m.iv)},await key(u),un(m.c))))}catch{return{t:'🔒 Tidak bisa dibuka'}}}
+
+/* pengguna */
+async function user(u){return users[u]||(users[u]=(await db.ref('users/'+u).get()).val()||{name:'Pengguna'})}
+const cid=u=>[me,u].sort().join('_');
+function row(img,title,sub,go){const b=el('button','row'),i=el('img','av'),d=el('div');i.src=pic(img);d.append(el('b','',title),el('span','',sub));b.append(i,d);b.onclick=go;return b}
+
+async function drawList(){
+ const ids=Object.keys(chats).sort((a,b)=>chats[b].at-chats[a].at);
+ const rows=await Promise.all(ids.map(async u=>{const p=await user(u),m=chats[u].c?await open_(u,chats[u]):{t:''};return row(p.photo,p.name,m.img?'📷 Foto':m.t,()=>openChat(u))}));
+ $('list').replaceChildren(...rows);
+ if(!rows.length)$('list').append(el('small','','Belum ada chat. Cari nomor teman di atas.'));
+}
+$('find').oninput=async e=>{
+ const q=e.target.value;$('result').replaceChildren();
+ if(!/^\d{8}$/.test(q))return;
+ const u=(await db.ref('nums/'+q).get()).val();
+ if(q!==e.target.value)return;
+ if(!u||u===me)return $('result').replaceChildren(el('small','',u?'Itu nomor Anda.':'Nomor tidak ditemukan.'));
+ delete users[u];const p=await user(u);
+ $('result').replaceChildren(row(p.photo,p.name,'Ketuk untuk chat',()=>openChat(u)));
+};
+
+/* chat */
+async function openChat(u){
+ closeChat();peer=u;const p=await user(u);
+ $('cname').textContent=p.name;$('cav').src=pic(p.photo);$('msgs').replaceChildren();$('app').classList.add('open');
+ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode([myPub,p.pub].map(k=>k.x+k.y).sort().join()));
+ $('ccode').textContent='🔒 Kode: '+[...new Uint8Array(h)].slice(0,4).map(x=>String(x).padStart(3,'0')).join(' ');
+ let queue=Promise.resolve();
+ const ref=msgRef=db.ref('msgs/'+cid(u)).limitToLast(60);
+ ref.on('child_added',s=>queue=queue.then(async()=>{
+  const m=s.val(),d=await open_(u,m);if(msgRef!==ref)return;
+  const b=el('div','m'+(m.u===me?' me':''));
+  if(d.img){const i=el('img');i.src=pic(d.img);i.onclick=()=>show(d.img);i.onload=()=>$('msgs').scrollTop=1e9;b.append(i)}else b.append(d.t||'');
+  b.append(el('small','',new Date(m.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})));
+  $('msgs').append(b);$('msgs').scrollTop=1e9;
+ }));
+}
+function closeChat(){msgRef?.off();msgRef=peer=null}
+$('back').onclick=()=>{$('app').classList.remove('open');closeChat()};
+async function send(data){
+ const u=peer,iv=crypto.getRandomValues(new Uint8Array(12));
+ const c=b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(u),new TextEncoder().encode(JSON.stringify(data))));
+ const m={u:me,iv:b64(iv),c,at:Date.now()},last={at:m.at,iv:m.iv,c:data.img?null:c};
+ await db.ref('msgs/'+cid(u)).push(m);
+ await Promise.all([db.ref(`friends/${me}/${u}`).set(true),db.ref(`chats/${me}/${u}`).set(last),db.ref(`chats/${u}/${me}`).set(last)]);
+}
+$('form').onsubmit=async e=>{e.preventDefault();const t=$('text').value.trim();if(!t||!peer)return;$('text').value='';try{await send({t})}catch{$('text').value=t;alert('Pesan gagal dikirim.')}};
+const shrink=async(f,max)=>{const bm=await createImageBitmap(f),k=Math.min(1,max/Math.max(bm.width,bm.height)),c=el('canvas');c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.65)};
+const onFile=(id,max,fn)=>$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)try{await fn(await shrink(f,max))}catch{alert('Foto gagal dikirim.')}};
+onFile('photo',900,img=>send({img}));
+
+/* status 24 jam */
+function show(img,text){const v=$('view');v.replaceChildren();if(img){const i=el('img');i.src=pic(img);v.append(i)}if(text)v.append(el('h2','',text));v.append(el('p','','Ketuk untuk menutup'));v.hidden=false}
+$('view').onclick=()=>$('view').hidden=true;
+async function post(s){await db.ref('status/'+me).push({...s,at:Date.now()});stories()}
+$('stext').onchange=e=>{const t=e.target.value.trim();e.target.value='';if(t)post({t})};
+onFile('sphoto',900,img=>post({img}));
+async function stories(){
+ const all=[];
+ for(const u of [me,...Object.keys(chats)])try{
+  const snap=await db.ref('status/'+u).get(),p=await user(u);
+  snap.forEach(s=>{const v=s.val();if(Date.now()-v.at<DAY)all.push({...v,p,u});else if(u===me)s.ref.remove()});
+ }catch{}
+ $('stories').replaceChildren(...all.sort((a,b)=>b.at-a.at).map(s=>row(s.img||s.p.photo,s.u===me?'Status saya':s.p.name,s.img?'📷 Foto':s.t,()=>show(s.img,s.t))));
+}
+
+/* telepon suara (WebRTC) */
+let pc,mic,callRef,watch;
+function ui(name,state,incoming){$('who').textContent=name;$('cstate').textContent=state;$('accept').hidden=!incoming;$('call').hidden=false}
+async function setup(){
+ mic=await navigator.mediaDevices.getUserMedia({audio:true});
+ pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ mic.getTracks().forEach(t=>pc.addTrack(t,mic));
+ pc.ontrack=e=>$('audio').srcObject=e.streams[0];
+ pc.onconnectionstatechange=()=>{if(pc?.connectionState==='connected')$('cstate').textContent='Tersambung';if(pc?.connectionState==='failed')$('cstate').textContent='Gagal tersambung. Coba jaringan lain.'};
+}
+const gather=()=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&ok();setTimeout(ok,3000)});
+function end(remove){
+ const r=callRef;callRef=null;if(r&&watch)r.off('value',watch);watch=null;
+ if(r&&remove)r.remove().catch(()=>{});
+ pc?.close();pc=null;mic?.getTracks().forEach(t=>t.stop());$('call').hidden=true;
+}
+$('hang').onclick=()=>end(true);
+$('callbtn').onclick=async()=>{
+ if(callRef)return;const u=peer,ref=db.ref('calls/'+u);
+ ui($('cname').textContent,'Memanggil…');
+ try{await setup();await pc.setLocalDescription(await pc.createOffer());await gather();
+  await ref.set({from:me,offer:pc.localDescription.sdp});}catch{end();return alert('Tidak bisa menelepon: izin mikrofon ditolak atau teman sedang sibuk.')}
+ callRef=ref;ref.onDisconnect().remove();
+ watch=ref.on('value',s=>{const v=s.val();if(!v||v.from!==me)return end();if(v.answer&&pc&&!pc.currentRemoteDescription){pc.setRemoteDescription({type:'answer',sdp:v.answer});$('cstate').textContent='Menyambungkan…'}},()=>end());
+};
+function listenCalls(){
+ const ref=db.ref('calls/'+me);ref.onDisconnect().remove();
+ ref.on('value',async s=>{
+  const v=s.val();
+  if(!v){if(callRef?.key===me)end();return}
+  if(callRef||pc)return;
+  callRef=ref;ui((await user(v.from)).name,'Panggilan masuk',true);
+  $('accept').onclick=async()=>{$('accept').hidden=true;$('cstate').textContent='Menyambungkan…';
+   try{await setup();await pc.setRemoteDescription({type:'offer',sdp:v.offer});await pc.setLocalDescription(await pc.createAnswer());await gather();await ref.update({answer:pc.localDescription.sdp})}catch{end(true)}};
+ });
+}
+
+/* menu */
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{$('lens').style.transform=`translateX(${i*100}%)`;[0,1,2].forEach(n=>$('p'+n).hidden=n!==i);$('title').textContent=['Chat','Status','Profil'][i];if(i===1&&me)stories()});
+
+/* mulai */
+(async()=>{
+ if(firebaseConfig.apiKey==='ISI_DI_SINI')return $('list').textContent='Config Firebase belum diisi di index.html.';
+ firebase.initializeApp(firebaseConfig);db=firebase.database();
+ me=(await firebase.auth().signInAnonymously()).user.uid;
+ keys=await store('readonly',s=>s.get(me));
+ if(!keys){keys=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);await store('readwrite',s=>s.put(keys,me))}
+ myPub=await crypto.subtle.exportKey('jwk',keys.publicKey);
+ const mine=(await db.ref('users/'+me).get()).val()||{};
+ myNo=mine.no;
+ while(!myNo){const n=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000);try{await db.ref('nums/'+n).set(me);myNo=n}catch(e){if(!/permission/i.test(e.message))throw e}}
+ const profile={name:mine.name||'Pengguna '+myNo.slice(-4),photo:mine.photo||null,no:myNo,pub:myPub};
+ const save=async p=>{Object.assign(profile,p);await db.ref('users/'+me).set(profile);users[me]=profile;$('myphoto').src=pic(profile.photo)};
+ await save({});
+ $('myname').value=profile.name;$('myname').onchange=e=>save({name:e.target.value.trim()||profile.name});
+ onFile('pphoto',200,photo=>save({photo}));
+ $('myno').textContent='Nomor saya: '+myNo+' (ketuk untuk salin)';
+ $('myno').onclick=()=>navigator.clipboard.writeText(myNo).then(()=>$('myno').textContent='Tersalin: '+myNo);
+ db.ref('chats/'+me).on('value',s=>{chats=s.val()||{};drawList()});
+ listenCalls();
+})().catch(e=>alert('Gagal memulai: '+e.message));
+</script>
+</body>
+</html>
